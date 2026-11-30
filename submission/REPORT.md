@@ -12,19 +12,20 @@
 
 ## Deploy và kiểm chứng API
 
-Chạy `./aws/lab.sh deploy-tf v1` để triển khai chatbot lên ECS Fargate. Image digest được lấy từ task definition trong Terraform state của lượt chạy. Lệnh `./aws/lab.sh verify` xác nhận `/healthz` đạt, `/version` khớp cấu hình và `/chat` trả lời.
+Chạy `./aws/lab.sh deploy-tf v1` để triển khai chatbot lên ECS Fargate, sau đó chạy `./aws/lab.sh verify`. Health check `/healthz` đạt, `/version` khớp cấu hình, và `/chat` trả lời.
 
 ```text
-DAY16_SMOKE {"status": "ok", "version": "v1", "model": "openai/gpt-4.1-mini", "provider": "openrouter", "request_id": "3eb7db0c4f5a4017b2b29974d5b54b2f", "reply": "Theo ghi chú Day 16, triển khai chatbot trên cloud gồm các bước chính như sau:\n\n- Trên AWS: Đưa ảnh (image) chatbot lên ECR, sử dụng ECS để lập lịch chạy service, Fargate cung cấp máy tính xử lý, và CloudWatch nhận log.\n\n- Trên Google Cloud: Đưa ảnh chatbot lên Artifact Registry, dùng Cloud Run để phục vụ container, và Cloud Logging nhận log.\n\nBạn có muốn tôi giải thích chi tiết từng bước này không?"}
+Deployed v1 (sha256:a9030affb0274b8184b95079f7fcf59028ca70f7ab0d280de53bb4e9723d90ec). Run aws/lab.sh endpoint to get the task URL.
+DAY16_SMOKE {"status": "ok", "version": "v1", "model": "openai/gpt-4.1-mini", "provider": "openrouter", "request_id": "57ebfe5ceab5416ba728e049c5266d6c", "reply": "Theo ghi chú Day 16 về triển khai chatbot trên cloud:\n\n- Trên AWS: \n  1. Đưa image chatbot lên ECR (Elastic Container Registry).\n  2. ECS (Elastic Container Service) lập lịch chạy dịch vụ.\n  3. Fargate cung cấp tài nguyên tính toán.\n  4. CloudWatch nhận và quản lý logs.\n\n- Trên Google Cloud:\n  1. Lưu image chatbot vào Artifact Registry.\n  2. Cloud Run vận hành container.\n  3. Cloud Logging nhận logs.\n\n- Về xử lý secret:\n  Khi khởi động container, cung cấp credentials (bí mật) một cách an toàn, không lưu trực tiếp trong image hay trong logs ứng dụng."}
 ```
 
 ## Đối chiếu log
 
 ```text
-2026-11-30T10:01:56.836000+00:00 ecs/chatbot/6f9d7bd8686a46fbbf536b52968f6ca6 INFO:     chat_ok request_id=3eb7db0c4f5a4017b2b29974d5b54b2f version=v1 latency_ms=5916 tool_calls=2
+2026-11-30T10:25:13.962000+00:00 ecs/chatbot/8463e69d3aad4ac29c27f607bda64742 INFO:     chat_ok request_id=57ebfe5ceab5416ba728e049c5266d6c version=v1 latency_ms=6248 tool_calls=3
 ```
 
-Dòng CloudWatch có cùng `request_id` và release `v1` với `DAY16_SMOKE`. Log ghi `latency_ms=5916` và `tool_calls=2`.
+Log CloudWatch có cùng `request_id` và release `v1` với `DAY16_SMOKE`. Log ghi `latency_ms=6248` và `tool_calls=3`.
 
 ## Danh tính, đường request và secret
 
@@ -35,5 +36,18 @@ Dòng CloudWatch có cùng `request_id` và release `v1` với `DAY16_SMOKE`. Lo
 
 ## Dọn tài nguyên
 
-- Đã chạy `./aws/lab.sh destroy-tf` cho lab `day16-2a202603595-tf` tại `ap-southeast-2`. Terraform state còn 0 tài nguyên được quản lý. Chờ bổ sung dòng `cleanup_ok` từ Terminal.
-- Secret OpenRouter do học viên tạo. Chờ kết quả lên lịch xóa có `DeletionDate`.
+Chạy `./aws/lab.sh destroy-tf` cho lab `day16-2a202603595-tf` tại `ap-southeast-2`.
+
+```text
+Destroy complete! Resources: 18 destroyed.
+cleanup_ok lab=day16-2a202603595-tf
+```
+
+Sau đó chạy `aws secretsmanager delete-secret --region "$AWS_REGION" --secret-id "$AWS_LLM_SECRET_ARN"`. AWS trả về tên secret và thời điểm dự kiến xóa.
+
+```json
+{
+  "Name": "day16/day16-2a202603595-tf/llm-api-key/openrouter",
+  "DeletionDate": "2026-12-30T17:27:08.842000+07:00"
+}
+```
